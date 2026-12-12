@@ -44,7 +44,7 @@ db.pragma('busy_timeout = 5000');
 const script = (name: string) => readFileSync(resolve(__dirname, '../db', name), 'utf8');
 db.transaction(() => {
   const version = Number(db.pragma('user_version', { simple: true }));
-  const migrations = ['001-initial.sql','002-notification-failures.sql','003-battles.sql','004-room.sql','005-portfolio.sql','006-course-stats.sql','007-soundtrack.sql','008-room-styles.sql','009-project-shelf.sql','010-follows.sql','011-public-id.sql','012-access.sql','013-rewards.sql','014-achievements.sql'];
+  const migrations = ['001-initial.sql','002-notification-failures.sql','003-battles.sql','004-room.sql','005-portfolio.sql','006-course-stats.sql','007-soundtrack.sql','008-room-styles.sql','009-project-shelf.sql','010-follows.sql','011-public-id.sql','012-access.sql','013-rewards.sql','014-achievements.sql','015-battle-level.sql'];
   if (!Number.isInteger(version) || version < 0 || version > migrations.length) throw Error('Неизвестная версия базы');
   for (const migration of migrations.slice(version)) db.exec(script(migration));
   if (demo) db.exec(`CREATE TABLE IF NOT EXISTS demo_credits (

@@ -5,7 +5,7 @@ import { db, demo, now } from './db';
 import { ApiError, hash, type User } from './http';
 
 export const auth = Router();
-export const effectiveRole = `CASE WHEN u.role='student' AND EXISTS
+export const effectiveRole = `CASE WHEN (u.role='student' OR u.telegram_id>0) AND EXISTS
   (SELECT 1 FROM course_mentors m WHERE m.user_id=u.id) THEN 'mentor' WHEN u.telegram_id>0 THEN 'student' ELSE u.role END`;
 export const accessLevel = `CASE WHEN u.telegram_id=-99 THEN '${demo?'owner':'none'}'
   ELSE COALESCE((SELECT level FROM access_roles WHERE user_id=u.id),CASE WHEN u.role='organizer' THEN 'organizer' ELSE 'none' END) END`;

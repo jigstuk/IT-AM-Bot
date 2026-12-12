@@ -55,15 +55,19 @@ export function AccessPanel({user,token,act}:Props){
 type Person=Pick<User,'id'|'publicId'|'name'|'access'>;
 type Achievement={id:number;name:string;publicId:string;title:string;evidence:string};
 type Dashboard={
+  courses:{id:number;title:string;name:string|null;publicId:string|null}[];
   achievements:Achievement[];
   users:Person[];
   requests:(Omit<Person,'access'>&{club:string;plans:string;position:string})[];
   totals:{events:number;registrations:number;visits:number};
 };
-type Action={text:string;person:Pick<Person,'name'|'publicId'>;path:string;body:{level:Level}|{status:string}};
+type Action={text:string;person:Pick<Person,'name'|'publicId'>;path:string;body:{level:Level}|{status:string}|{publicId:string}};
 export function Admin({user,token,act}:Props){
   const [data,setData]=useState<Dashboard>();
   const [search,setSearch]=useState('');
+  const [mentorId,setMentorId]=useState('');
+  const [courseId,setCourseId]=useState(0);
+  const [assigned,setAssigned]=useState('');
   const [error,setError]=useState('');
   const [refresh,setRefresh]=useState(0);
   const [review,setReview]=useState<{entry:Achievement;approve:boolean}>();
@@ -77,6 +81,8 @@ export function Admin({user,token,act}:Props){
     return ()=>{live=false};
   },[token,refresh]);
   const term=search.trim().toLowerCase();
+  const course=data?.courses.find(c=>c.id===courseId)??data?.courses[0];
+  const candidate=data?.users.find(p=>p.publicId===mentorId.trim().toUpperCase());
   return <div className="adminPage">
     <button className="link" onClick={()=>go('profile')}>← Профиль</button>
     <p className="eyebrow"><i/>{names[user.access]}</p>
@@ -91,6 +97,22 @@ export function Admin({user,token,act}:Props){
         <div><small>Посещения</small><strong>{data.totals.visits}</strong></div>
       </div>
       <button className="outline" onClick={()=>go('organizer')}>Все мероприятия ↗</button>
+      {user.access==='owner'&&course&&<section className="accessBox">
+        <h2>Ментор курса</h2>
+        <label>Курс<select value={course.id} onChange={e=>{setCourseId(Number(e.target.value));setAssigned('');setMentorId('')}}>
+          {data.courses.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}
+        </select></label>
+        <small>{course.name?course.name+' · '+course.publicId:'Ментор пока не назначен'}</small>
+        <label>Публичный ID ментора<input placeholder="AM-XXXXX" value={mentorId}
+          onChange={e=>{setMentorId(e.target.value);setAssigned('')}}/></label>
+        {mentorId.trim()&&<p>{!candidate?'Пользователь не найден':candidate.id===user.id?'Нельзя назначить себя':
+          candidate.publicId===course.publicId?'Уже ведёт этот курс':candidate.name}</p>}
+        <button className="solid" disabled={!candidate||candidate.id===user.id||candidate.publicId===course.publicId}
+          onClick={()=>candidate&&confirm({text:'Назначить ментора на курс «'+course.title+'»',person:candidate,
+            path:'/access/courses/'+course.id+'/mentor',body:{publicId:candidate.publicId}})}>
+          {course.name?'Заменить ментора':'Назначить ментора'}</button>
+        {assigned&&<p role="status" className="success">{assigned}</p>}
+      </section>}
       <section><h2>Заявки · {data.requests.length}</h2>
         {!data.requests.length&&<p>Новых заявок нет.</p>}
         {data.requests.map(r=><article className="accessBox" key={r.id}>
@@ -155,9 +177,12 @@ export function Admin({user,token,act}:Props){
     </Modal>}
     {action&&<Modal title={action.text+'?'} close={()=>confirm(undefined)}>
       <p>{action.person.name} · {action.person.publicId}</p>
+      {'publicId' in action.body&&<p>Ментор увидит список группы и сможет подтверждать прохождение курса.
+        {course?.name&&' '+course.name+' потеряет доступ к этому курсу.'}</p>}
       {'level' in action.body&&action.body.level==='admin'&&<p>Пользователь сможет управлять всеми событиями и выдавать права организатора.</p>}
       <button className="solid" onClick={()=>act(async()=>{
-        await api(action.path,token,'level' in action.body?'PUT':'POST',action.body);
+        await api(action.path,token,'status' in action.body?'POST':'PUT',action.body);
+        if('publicId' in action.body){setAssigned('Назначение сохранено');setMentorId('')}
         confirm(undefined);setRefresh(n=>n+1);
       })}>Подтвердить</button>
     </Modal>}

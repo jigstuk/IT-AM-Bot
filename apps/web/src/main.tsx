@@ -4,6 +4,7 @@ import {createPortal} from 'react-dom';
 import {api,Session,EventItem,Course,go,tg,jury,localDemo,Act,moscowDate,dateLabel} from './api';
 import {GithubPortfolio} from './GithubPortfolio';
 import {Room} from './Room';
+import {BattleNotice} from './Challenge';
 import {Battle} from './Battle';
 import {Today,Agenda,Detail} from './Events';
 import {Community,Profile,ProfileData} from './Community';
@@ -76,6 +77,7 @@ function App(){
  return <div className={styles.shell}><aside><a className="brand" href="#/today"><b className="brandMark">↗</b>IT AM<span>.Bot</span></a><nav>{showNav()}</nav><div className="sideFoot"><b>IT at MISIS</b><small>Студенческое сообщество</small></div></aside><main><header><a href="#/today" className="mobileBrand">IT AM<span>.Bot</span></a><span className="desktopLabel">IT at MISIS <span className="slash">/</span> {links.find(v=>v[0]===active)?.[1]||'Каталог'}</span><small>{dateLabel(moscowDate())}</small></header>
  {alert&&createPortal(alert,document.querySelector('dialog[open]')||document.body)}
  {!data||!session?<section><h1>IT AM.Bot</h1>{loading?<p role="status">Загружаем каталог…</p>:<button className="outline" onClick={()=>login()}>Повторить вход</button>}</section>:<div aria-busy={busy}>
+ {page!=='battle'&&session.user.role==='student'&&<BattleNotice key={session.user.id} token={session.token}/>}
  {jury&&<details className="jury" key={page+demoRole.current}>
    <summary>Демо · {session.user.name} <span>Роли и разделы</span></summary>
    <p>Только тестовые данные. У Анны 300 стартовых коинов. Через 30 минут без запросов к серверу сессия завершится.</p>
@@ -88,7 +90,7 @@ function App(){
    </div>}
    <button className="link" disabled={busy} onClick={resetVisit}>Начать заново</button>
  </details>}
- {page==='admin'&&admin?<Admin user={data.profile.user} token={session.token} act={act}/>:page==='github' && session.user.role==='student'?<GithubPortfolio token={session.token}/>:page==='room' && session.user.role==='student'?<Room token={session.token} name={session.user.name}/>:page==='battle' && session.user.role==='student'?<Battle session={session} switchPlayer={()=>void login(demoRole.current==='student'?'opponent':'student')}/>:page==='today'?<Today {...{events:data.events,token:session.token,act}}/>:page==='events'?<Agenda events={data.events}/>:board?.[2]?<Profile key={page} back={boardPath} target={Number(board[2])} profile={data.profile} token={session.token} act={act}/>:board?<Leaderboard category={board[1]} token={session.token}/>:(page==='community'||page==='people')?<Community key={page} peopleTab={page==='people'} {...data} token={session.token} act={act}/>:(page==='profile'||/^profile\/\d+$/.test(page))?<Profile key={page} target={page==='profile'?session.user.id:Number(page.slice(8))} profile={data.profile} token={session.token} act={act}/>:page==='organizer'&&manage?<Organizer admin={admin} events={data.events.filter(e=>admin||e.organizerId===session.user.id)} token={session.token} act={act}/>:item?<Detail key={item.id} e={item} token={session.token} act={act}/>:<p>Страница недоступна. <a href="#/today">На главную</a></p>}
+ {page==='admin'&&admin?<Admin user={data.profile.user} token={session.token} act={act}/>:page==='github' && session.user.role==='student'?<GithubPortfolio token={session.token}/>:page==='room' && session.user.role==='student'?<Room track={data.profile.soundtrack} act={act} token={session.token} name={session.user.name}/>:page==='battle' && session.user.role==='student'?<Battle session={session} switchPlayer={()=>void login(demoRole.current==='student'?'opponent':'student')}/>:page==='today'?<Today {...{events:data.events,token:session.token,act}}/>:page==='events'?<Agenda events={data.events}/>:board?.[2]?<Profile key={page} back={boardPath} target={Number(board[2])} profile={data.profile} token={session.token} act={act}/>:board?<Leaderboard key={page} category={board[1]} token={session.token}/>:(page==='community'||page==='people')?<Community key={page} peopleTab={page==='people'} {...data} token={session.token} act={act}/>:(page==='profile'||/^profile\/\d+$/.test(page))?<Profile key={page} target={page==='profile'?session.user.id:Number(page.slice(8))} profile={data.profile} token={session.token} act={act}/>:page==='organizer'&&manage?<Organizer admin={admin} events={data.events.filter(e=>admin||e.organizerId===session.user.id)} token={session.token} act={act}/>:item?<Detail key={item.id} e={item} token={session.token} act={act}/>:<p>Страница недоступна. <a href="#/today">На главную</a></p>}
  {!jury && localDemo() && <footer>
    <small>Деморежим · {session.user.name}</small>
    <div className="demoControls">

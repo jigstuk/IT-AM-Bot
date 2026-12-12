@@ -248,7 +248,16 @@
 :global(.battleCard) { font-size:28px; line-height:1.25 }
 :global(.battleCard b) { display:block; letter-spacing:-.04em }
 :global(.battleCard small),:global(.battleCard span:last-child),:global(.duelHead strong) { color:var(--accent) }
-:global(.arena) { max-width:680px }
+:global(.arena) { max-width:680px;overflow-wrap:anywhere }
+:global(.challenge),:global(.duelNotice) {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+:global(.duelNotice) {width:100%;padding:14px 18px;background:var(--gradient);border:1px solid var(--accent);border-radius:18px;text-align:left;overflow-wrap:anywhere}
+:global(.duelNotice small),:global(.inviteBox small) {color:var(--accent);font-weight:600}
+:global(.duelLevel) {display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);flex-wrap:wrap}
+:global(.accessBox select),:global(.duelLevel select) {font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;max-width:100%}
+:global(.levelNote) {color:var(--accent);font-weight:600}
+:global(.inviteBox) {border-top:1px solid var(--border);padding-top:16px}
+:global(.inviteBox h2) {margin:14px 0}
+:global(.arena .inviteBox .outline) {margin:0}
 :global(.arena pre) {
   background:var(--bg);
   padding:16px;
@@ -366,6 +375,16 @@
 :global(.roomLayout h2) { margin-bottom:8px }
 :global(.roomGroup .shopItem) { padding:12px; overflow-wrap:anywhere }
 :global(.roomScene) { position:relative }
+:global(.roomSpeaker) {
+  position:absolute; left:10.625%; bottom:74.444%; transform:translateX(-50%);
+  width:12%; min-height:44px; aspect-ratio:1; padding:0; border:0;
+  background:none; color:#74f6ff; display:grid; place-items:end center;
+}
+:global(.roomSpeaker::after) { content:""; position:absolute; inset:0 -4px -4px }
+:global(.roomSpeaker svg) { width:84%; filter:drop-shadow(0 0 5px #46cdff88) }
+:global(.roomSpeaker:hover),:global(.roomSpeaker:focus-visible) { color:#ffa3fa }
+:global(.speakerCard) { display:grid; gap:18px; min-width:0 }
+:global(.speakerCard audio) { width:100%; min-width:0 }
 :global(.miniServer) {
   position:absolute; left:23.44%; top:18.33%; transform:translate(-50%,-50%);
   display:grid; place-items:center; width:12%; min-width:44px; min-height:44px;

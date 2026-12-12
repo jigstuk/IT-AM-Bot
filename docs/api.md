@@ -49,6 +49,7 @@
 | PUT, DELETE /people/:id/follow | Подписка и отписка. Дубликаты и подписка на себя исключены |
 | GET /profile/connections/:type | Собственные списки `followers` и `following` |
 | GET /profile/stats | Курсы, посещения, дуэли, победы и баланс |
+| GET /ranking | Рейтинг за всё время. `category` — `overall` (по умолчанию), `wins`, `visits` или `courses`. Ответ содержит `mine` и `rows`. При `mine=1` список пуст. У студента с нулевым результатом `place=null` |
 | PUT /profile/soundtrack | Название `title`, исполнитель `artist`, необязательная ссылка `url` |
 | GET /mentor/courses | Число записавшихся и завершивших, процент по назначенным курсам |
 
@@ -56,7 +57,9 @@
 
 | Метод и путь | Назначение |
 |---|---|
-| GET, POST /battle | Состояние дуэли и команды `invite`, `accept`, `answer` в поле `action` |
+| GET /battle/active | Имя соперника, признаки входящего приглашения и начатой игры или `null` |
+| GET /battle | Последняя дуэль текущего игрока. Задача доступна только во время игры |
+| POST /battle | `action: invite` с `previous` (ID последней дуэли или 0) и `target` (внутренний ID студента из профиля). Поле `level` принимает `easy`, `medium`, `hard` или `random`. При пропуске используется `easy` для совместимости. Выбранный уровень хранится в `battle.level`. Без цели в Telegram запускается тренировка. Команды `accept`, `decline`, `cancel`, `answer` требуют ID дуэли в `id`. Для ответа передайте строку `answer` |
 | GET /room | Стиль, баланс, предметы, время до уборки и проект на полке |
 | PUT /room/style | Поле `style` принимает `casual`, `cyber` или `gothic` |
 | PUT, PATCH /room/:id | Купить предмет или изменить `equipped` в выбранном стиле |

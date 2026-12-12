@@ -1,11 +1,12 @@
 import React,{useEffect,useState} from 'react';
 import {Act,Course,User,api,dateLabel,go} from './api';
+import {Challenge} from './Challenge';
 import {AccessPanel} from './Access';
 import {ProfileStats} from './ProfileStats';
 import {Modal} from './ui';
 import {Workspace,RoomPreview} from './Room';
 import {Card,Portfolio,ShelfProject} from './GithubPortfolio';
-type Track={title:string;artist:string;url:string};
+import {Track,TrackEditor,TrackInfo,Speaker} from './Music';
 export type ProfileData={user:User;soundtrack:Track|null;visits:{eventId:number;reward:number;title:string;date:string;location:string}[];achievements:{id:number;title:string;status:'submitted'|'approved'|'rejected';comment:string;reward:number}[]};
 
 function Soundtrack({track,token,act,owner}:{owner:boolean;track:Track|null;token:string;act:Act}){
@@ -15,25 +16,8 @@ function Soundtrack({track,token,act,owner}:{owner:boolean;track:Track|null;toke
      <h2>Мой саундтрек</h2>
      {owner && <button className="link" onClick={()=>setEditing(true)}>{track?'Изменить':'Добавить песню'}</button>}
    </div>
-   {track?<div className="trackInfo">
-     <b>{track.title}</b><span>{track.artist}</span>
-     {track.url && <a className="link" href={track.url} target="_blank" rel="noopener noreferrer">Открыть трек ↗</a>}
-   </div>:<small>{owner?'Под какую песню вы пишете код?':'Песня пока не выбрана'}</small>}
-   {editing && <Modal title="Мой саундтрек" close={()=>setEditing(false)}>
-     <form onSubmit={event=>{
-       event.preventDefault();
-       const body=Object.fromEntries(new FormData(event.currentTarget));
-       void act(async()=>{
-         await api('/profile/soundtrack',token,'PUT',body);
-         setEditing(false);
-       });
-     }}>
-       <label>Название песни<input name="title" defaultValue={track?.title} data-initial-focus required pattern=".*\S.*" maxLength={150}/></label>
-       <label>Исполнитель<input name="artist" defaultValue={track?.artist} required pattern=".*\S.*" maxLength={150}/></label>
-       <label>Ссылка (необязательно)<input name="url" type="url" placeholder="https://" defaultValue={track?.url} maxLength={2048}/></label>
-       <button className="solid">Сохранить</button>
-     </form>
-   </Modal>}
+   {track?<TrackInfo track={track}/>:<small>{owner?'Под какую песню вы пишете код?':'Песня пока не выбрана'}</small>}
+   {editing && <TrackEditor track={track} token={token} act={act} close={()=>setEditing(false)}/>}
  </section>;
 }
 type Person=Pick<User,'id'|'publicId'|'name'|'role'>;
@@ -71,7 +55,7 @@ export function Community({courses,mentors,token,act,profile,peopleTab}:{peopleT
  const [tab,T]=useState(peopleTab?2:0);
  return <><p className="eyebrow"><i/> Возможности</p><h1>Найдите своё в IT<span>.</span></h1>
  {profile.user.role==='student' && <button className="battleCard" onClick={()=>go('battle')}>
-   <span><small>Демо · 1 vs 1</small><b>Code Battle</b></span><span aria-hidden="true">↗</span>
+   <span><small>Дуэли · 1 vs 1</small><b>Code Battle</b></span><span aria-hidden="true">↗</span>
  </button>}
  <div className="tabs">{['Витрина','Менторы','Люди','Рейтинг'].map((v,i)=><button key={v} aria-pressed={i===tab} onClick={()=>{if(i===3)go('ranking/overall');else if(i===2 && !peopleTab)go('people');else T(i)}}>{v}</button>)}</div>
  {tab===0?<div className="courses">{courses.map(c=><article key={c.id}><small>{c.kind==='club'?'Клуб':'Курс'}</small><h2>{c.title}</h2><p>{c.description}</p><p className="meta">{c.mentor} · {c.schedule}</p>{profile.user.role!=='mentor' && <button className="outline" disabled={c.enrolled} onClick={()=>act(async()=>{await api('/courses/'+c.id+'/enrollment',token,'PUT')})}>{c.completedAt?'✓ Курс завершён':c.enrolled?'✓ Вы записаны':c.kind==='club'?'Вступить в клуб':'Записаться на курс'}</button>}{c.kind==='course'&&profile.user.role==='student'&&(c.reward?<p className="success">+{c.reward} коинов · <button className="link" onClick={()=>go('room')}>Кубок в комнате ↗</button></p>:!c.completedAt&&<p><small>За подтверждение ментора — 150 коинов и кубок</small></p>)}</article>)}{!courses.length&&<p>Витрина пока пуста.</p>}</div>:tab===2?<People token={token} viewer={profile.user.id}/>:<div>
@@ -106,7 +90,7 @@ function PublicId({value}:{value:string}){
 
 type Connections={followers:number;following:number;subscribed:boolean};
 type PublicProfile={
- approvedTitles:string[];
+ canChallenge:boolean;approvedTitles:string[];
  user:User;soundtrack:Track|null;room:RoomPreview;connections:Connections;
  portfolio:Portfolio|null;project:ShelfProject|null;
 };
@@ -192,6 +176,7 @@ export function Profile({profile,token,act,target,back}:{back?:string;profile:Pr
  return <>
  <p className="eyebrow"><i/> {owner?'Профиль':<button className="link" onClick={()=>go(back||'people')}>{back?'← Рейтинг':'← Люди'}</button>}</p>
  <SocialHeader user={user} owner={owner} token={token} initial={data.connections} edit={()=>F('group')}/>
+ {!owner&&data.canChallenge&&<Challenge token={token} target={user.id}/>}
  <Soundtrack track={owner?profile.soundtrack:data.soundtrack} owner={owner} token={token} act={act}/>
  {owner&&profile.achievements.length>0&&<section aria-label="Мои достижения">
    <div className="duelHead"><h2>Мои достижения</h2>
@@ -207,8 +192,11 @@ export function Profile({profile,token,act,target,back}:{back?:string;profile:Pr
  {!owner&&data.approvedTitles.length>0&&<section><h2>Достижения</h2>
    {data.approvedTitles.map((title,i)=><div className="accessBox" key={i}><b>✓ {title}</b></div>)}
  </section>}
+ <div className="roomScene">
  {owner && student?<button className="profileRoom" aria-label="Моя комната · Открыть редактор" onClick={()=>go('room')}>{room}</button>:
     <div className="profileRoom">{room}</div>}
+ <Speaker track={owner?profile.soundtrack:data.soundtrack} editor={owner?{token,act}:undefined}/>
+ </div>
  {(student||!owner) && <button className="battleCard roomEntry" onClick={()=>owner?go('github'):setPortfolioOpen(true)}>
    <span><small>Публичные проекты</small><b>GitHub-портфолио</b></span><span aria-hidden="true">↗</span>
  </button>}

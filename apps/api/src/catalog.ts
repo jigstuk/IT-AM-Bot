@@ -2,17 +2,19 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from './db';
 import { effectiveRole } from './auth';
-import { settleDueBattles } from './battles';
+import { canChallenge, settleDueBattles } from './battles';
 import { coinBalance, roomPreview } from './room';
 import { savedPortfolio, shelfProject } from './portfolio';
 import { ApiError, id } from './http';
 
 export const catalog = Router();
+const courseList=`SELECT c.id,c.title,c.description,c.schedule,c.kind,COALESCE(u.name,c.mentor) AS mentor
+  FROM courses c LEFT JOIN course_mentors m ON c.id=m.course_id LEFT JOIN users u ON u.id=m.user_id`;
 catalog.get('/courses',(_req,res) => {
   const rows = db.prepare(`SELECT c.*,EXISTS(SELECT 1 FROM enrollments x WHERE x.course_id=c.id AND x.user_id=?) AS enrolled,
     (SELECT completed_at FROM enrollments WHERE user_id=? AND course_id=c.id) AS completedAt,
     (SELECT reward FROM enrollments WHERE user_id=? AND course_id=c.id) AS reward
-    FROM courses c ORDER BY c.id`).all(res.locals.user.id,res.locals.user.id,res.locals.user.id) as {enrolled:number}[];
+    FROM (${courseList}) c ORDER BY c.id`).all(res.locals.user.id,res.locals.user.id,res.locals.user.id) as {enrolled:number}[];
   res.json(rows.map(r=>({...r,enrolled:!!r.enrolled})));
 });
 catalog.put('/courses/:id/enrollment',(req,res) => {
@@ -22,7 +24,7 @@ catalog.put('/courses/:id/enrollment',(req,res) => {
   db.prepare('INSERT OR IGNORE INTO enrollments(user_id,course_id) VALUES(?,?)').run(res.locals.user.id,course);
   res.json({enrolled:true});
 });
-catalog.get('/mentors',(_req,res) => { res.json(db.prepare('SELECT DISTINCT mentor AS name FROM courses ORDER BY mentor').all()); });
+catalog.get('/mentors',(_req,res) => { res.json(db.prepare(`SELECT DISTINCT mentor AS name FROM (${courseList}) ORDER BY mentor`).all()); });
 catalog.get('/people',(_req,res) => { res.json(db.prepare(`SELECT u.id,u.public_id AS publicId,u.name,${effectiveRole} AS role FROM users u WHERE u.telegram_id<>-4 ORDER BY name`).all()); });
 
 const studentStats=()=>db.transaction((user:number)=>{
@@ -45,9 +47,9 @@ catalog.get('/mentor/courses',(_req,res)=>{
     COUNT(CASE WHEN u.id IS NOT NULL THEN e.completed_at END) AS completed
     FROM course_mentors m JOIN courses c ON c.id=m.course_id
     LEFT JOIN enrollments e ON e.course_id=c.id
-    LEFT JOIN users u ON u.id=e.user_id AND ${effectiveRole}='student'
+    LEFT JOIN users u ON u.id=e.user_id AND (u.telegram_id<0)=?
     WHERE m.user_id=? AND c.kind='course' GROUP BY c.id ORDER BY c.title`)
-    .all(res.locals.user.id) as {id:number;title:string;enrolled:number;completed:number}[];
+    .all(res.locals.user.demoAccount,res.locals.user.id) as {id:number;title:string;enrolled:number;completed:number}[];
   if (!rows.length) throw new ApiError(403,'Нет назначенных курсов');
   res.json(rows.map(row=>({...row,percent:row.enrolled?Math.round(100*row.completed/row.enrolled):null})));
 });
@@ -63,7 +65,7 @@ catalog.get('/mentor/courses/:course/students',(req,res)=>{
   const course=assignedCourse(req.params.course,res.locals.user.id);
   res.json(db.prepare(`SELECT u.id,u.public_id AS publicId,u.name,u."group",e.completed_at AS completedAt
     FROM enrollments e JOIN users u ON e.user_id=u.id
-    WHERE e.course_id=? AND ${effectiveRole}='student' ORDER BY e.completed_at IS NOT NULL,u.name`).all(course));
+    WHERE e.course_id=? AND (u.telegram_id<0)=? ORDER BY e.completed_at IS NOT NULL,u.name`).all(course,res.locals.user.demoAccount));
 });
 catalog.put('/mentor/courses/:course/students/:student/completion',(req,res)=>{
   const mentor=res.locals.user.id;
@@ -72,7 +74,7 @@ catalog.put('/mentor/courses/:course/students/:student/completion',(req,res)=>{
   const reward=db.transaction(()=>{
     const course=assignedCourse(req.params.course,mentor);
     const entry=db.prepare(`SELECT e.completed_at FROM enrollments e JOIN users u ON u.id=e.user_id
-      WHERE e.course_id=? AND e.user_id=? AND ${effectiveRole}='student'`).get(course,student) as {completed_at:number|null}|undefined;
+      WHERE e.course_id=? AND e.user_id=? AND (u.telegram_id<0)=?`).get(course,student,res.locals.user.demoAccount) as {completed_at:number|null}|undefined;
     if(!entry) throw new ApiError(404,'Студент не записан на этот курс');
     if(entry.completed_at!==null) return 0;
     db.prepare(`UPDATE enrollments SET completed_at=unixepoch(),confirmed_by=?,reward=150,
@@ -104,7 +106,7 @@ catalog.get('/people/:id',(req,res)=>{
   const user=person(req.params.id);
   const soundtrack=db.prepare('SELECT title,artist,url FROM soundtracks WHERE user_id=?').get(user.id)??null;
   const student=user.role==='student';
-  res.json({user,soundtrack,connections:connections(user.id,res.locals.user.id),
+  res.json({user,soundtrack,canChallenge:canChallenge(res.locals.user.id,user.id),connections:connections(user.id,res.locals.user.id),
     approvedTitles:db.prepare("SELECT title FROM achievements WHERE user_id=? AND status='approved' ORDER BY reviewed_at DESC,id DESC").pluck().all(user.id),
     room:roomPreview(user.id),portfolio:student?savedPortfolio(user.id):null,
     project:student?shelfProject(user.id):null});

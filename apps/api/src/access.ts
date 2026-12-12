@@ -44,7 +44,31 @@ access.get('/admin',(_req,res)=>{
   const achievements=db.prepare(`SELECT a.id,u.name,u.public_id AS publicId,a.title,a.evidence
     FROM achievements a JOIN users u ON u.id=a.user_id
     WHERE a.status='submitted' AND a.user_id<>? AND ${scope} ORDER BY a.id`).all(res.locals.user.id,space);
-  res.json({users,requests,totals,achievements});
+  const courses=res.locals.user.access==='owner'?db.prepare(`SELECT c.id,c.title,u.public_id AS publicId,u.name
+    FROM courses c LEFT JOIN course_mentors m ON c.id=m.course_id LEFT JOIN users u ON u.id=m.user_id
+    WHERE c.kind='course' AND (m.user_id IS NULL OR (${scope})) ORDER BY c.title`).all(space):[];
+  res.json({users,requests,totals,achievements,courses});
+});
+
+access.put('/courses/:course/mentor',(req,res)=>{
+  const admin=res.locals.user;
+  if(admin.access!=='owner') throw new ApiError(403,'Назначать менторов может только главный администратор');
+  const course=id.parse(req.params.course);
+  const publicId=z.string().trim().toUpperCase().regex(/^AM-[A-Z0-9]{5}$/).parse(req.body?.publicId);
+  db.transaction(()=>{
+    if(!db.prepare("SELECT 1 FROM courses WHERE id=? AND kind='course'").get(course))
+      throw new ApiError(404,'Курс не найден');
+    const target=db.prepare(`SELECT u.id FROM users u WHERE u.public_id=? AND ${scope}
+      AND (u.role='student' OR u.telegram_id>0)`).pluck().get(publicId,admin.demoAccount);
+    if(!target) throw new ApiError(404,'Профиль для назначения не найден');
+    if(target===admin.id) throw new ApiError(403,'Нельзя назначить себя');
+    if(db.prepare(`SELECT 1 FROM course_mentors m JOIN users u ON u.id=m.user_id
+      WHERE m.course_id=? AND NOT (${scope})`).get(course,admin.demoAccount))
+      throw new ApiError(403,'Курс недоступен');
+    db.prepare('DELETE FROM course_mentors WHERE course_id=?').run(course);
+    db.prepare('INSERT INTO course_mentors(course_id,user_id) VALUES(?,?)').run(course,target);
+  }).immediate();
+  res.sendStatus(204);
 });
 
 access.put('/achievements/:id',(req,res)=>{

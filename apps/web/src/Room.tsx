@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {api,go} from './api';
+import {Speaker,Track} from './Music';
+import {api,go,Act} from './api';
 import type {ShelfProject} from './GithubPortfolio';
 import {Modal} from './ui';
 
@@ -92,10 +93,6 @@ export function Workspace({items,style,dirty}:RoomPreview) {
     // Полка, книги и вывеска
     box(11,46,89,6,ink);
     box(11,46,89,2,edge);
-    [blue,'#897bf9',pink,'#ba9edc',steel].forEach((color,i)=>{
-      box(19+i*6,27+i%3*3,5,19-i%3*3,color);
-      box(20+i*6,40,3,2,ink);
-    });
     box(62,30,26,16,steel);
     box(64,32,22,12,ink);
     ctx.font='bold 11px monospace';
@@ -230,7 +227,7 @@ export function Workspace({items,style,dirty}:RoomPreview) {
     aria-label={['Рабочее место',styles[style],dirty?'Пыль и потёртости':'Чисто',...visible.map(item=>item.name)].join(', ')} role="img"/>;
 }
 
-export function Room({token,name}:{token:string;name:string}) {
+export function Room({token,name,track,act}:{token:string;name:string;track:Track|null;act:Act}) {
   const [data,setData]=useState<RoomData>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -271,6 +268,7 @@ export function Room({token,name}:{token:string;name:string}) {
         </div>}
         <div className="roomScene">
           <Workspace items={view.items} style={view.style} dirty={!view.remaining}/>
+          <Speaker track={track} editor={{token,act}}/>
           {project && <button className="miniServer" aria-label={'Открыть проект '+project.name}
             onClick={()=>setShowProject(true)}>
             <svg viewBox="0 0 32 26" aria-hidden="true" shapeRendering="crispEdges">
