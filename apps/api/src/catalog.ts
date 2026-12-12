@@ -1,0 +1,135 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { db } from './db';
+import { effectiveRole } from './auth';
+import { settleDueBattles } from './battles';
+import { coinBalance, roomPreview } from './room';
+import { savedPortfolio, shelfProject } from './portfolio';
+import { ApiError, id } from './http';
+
+export const catalog = Router();
+catalog.get('/courses',(_req,res) => {
+  const rows = db.prepare(`SELECT c.*,EXISTS(SELECT 1 FROM enrollments x WHERE x.course_id=c.id AND x.user_id=?) AS enrolled
+    FROM courses c ORDER BY c.id`).all(res.locals.user.id) as {enrolled:number}[];
+  res.json(rows.map(r=>({...r,enrolled:!!r.enrolled})));
+});
+catalog.put('/courses/:id/enrollment',(req,res) => {
+  if (res.locals.user.role==='mentor') throw new ApiError(403,'Войдите как студент');
+  const course = id.parse(req.params.id);
+  if (!db.prepare('SELECT id FROM courses WHERE id=?').get(course)) throw new ApiError(404,'Курс не найден');
+  db.prepare('INSERT OR IGNORE INTO enrollments(user_id,course_id) VALUES(?,?)').run(res.locals.user.id,course);
+  res.json({enrolled:true});
+});
+catalog.get('/mentors',(_req,res) => { res.json(db.prepare('SELECT DISTINCT mentor AS name FROM courses ORDER BY mentor').all()); });
+catalog.get('/people',(_req,res) => { res.json(db.prepare(`SELECT u.id,u.public_id AS publicId,u.name,${effectiveRole} AS role FROM users u WHERE u.telegram_id<>-4 ORDER BY name`).all()); });
+
+const studentStats=db.transaction((user:number)=>{
+  settleDueBattles(user);
+  const counts=db.prepare(`SELECT
+    (SELECT COUNT(*) FROM enrollments e JOIN courses c ON c.id=e.course_id
+      WHERE e.user_id=@user AND e.completed_at IS NOT NULL AND c.kind='course') AS completed,
+    (SELECT COUNT(*) FROM checkins WHERE user_id=@user) AS visits,
+    COUNT(*) AS played, COUNT(CASE WHEN winner=@user THEN 1 END) AS wins
+    FROM battles WHERE state='finished' AND (challenger=@user OR opponent=@user)`).get({user}) as object;
+  return {...counts,balance:coinBalance(user)};
+});
+catalog.get('/profile/stats',(_req,res)=>{
+  if (res.locals.user.role!=='student') throw new ApiError(403,'Статистика доступна студенту');
+  res.json(studentStats.immediate(res.locals.user.id));
+});
+
+catalog.get('/mentor/courses',(_req,res)=>{
+  const rows=db.prepare(`SELECT c.id,c.title,COUNT(u.id) AS enrolled,
+    COUNT(CASE WHEN u.id IS NOT NULL THEN e.completed_at END) AS completed
+    FROM course_mentors m JOIN courses c ON c.id=m.course_id
+    LEFT JOIN enrollments e ON e.course_id=c.id
+    LEFT JOIN users u ON u.id=e.user_id AND ${effectiveRole}='student'
+    WHERE m.user_id=? AND c.kind='course' GROUP BY c.id ORDER BY c.title`)
+    .all(res.locals.user.id) as {id:number;title:string;enrolled:number;completed:number}[];
+  if (!rows.length) throw new ApiError(403,'Нет назначенных курсов');
+  res.json(rows.map(row=>({...row,percent:row.enrolled?Math.round(100*row.completed/row.enrolled):null})));
+});
+
+function person(value:unknown){
+  const user=db.prepare(`SELECT u.id,u.public_id AS publicId,u.name,u."group",${effectiveRole} AS role
+    FROM users u WHERE u.id=? AND u.telegram_id<>-4`).get(id.parse(value)) as
+    {id:number;publicId:string;name:string;group:string;role:string}|undefined;
+  if(!user) throw new ApiError(404,'Профиль не найден');
+  return user;
+}
+
+function connections(target:number,viewer:number){
+  const counts=db.prepare(`SELECT
+    (SELECT COUNT(*) FROM follows WHERE followed=@target) AS followers,
+    (SELECT COUNT(*) FROM follows WHERE follower=@target) AS following,
+    EXISTS(SELECT 1 FROM follows WHERE follower=@viewer AND followed=@target) AS subscribed`)
+    .get({target,viewer}) as {followers:number;following:number;subscribed:number};
+  return {...counts,subscribed:!!counts.subscribed};
+}
+
+catalog.get('/people/:id',(req,res)=>{
+  const user=person(req.params.id);
+  const soundtrack=db.prepare('SELECT title,artist,url FROM soundtracks WHERE user_id=?').get(user.id)??null;
+  const student=user.role==='student';
+  res.json({user,soundtrack,connections:connections(user.id,res.locals.user.id),
+    room:roomPreview(user.id),portfolio:student?savedPortfolio(user.id):null,
+    project:student?shelfProject(user.id):null});
+});
+catalog.get('/people/:id/stats',(req,res)=>{
+  const user=person(req.params.id);
+  if(user.role!=='student') throw new ApiError(404,'Статистика студента не найдена');
+  res.json(studentStats.immediate(user.id));
+});
+catalog.get('/profile/connections/:type',(req,res)=>{
+  const followers=z.enum(['followers','following']).parse(req.params.type)==='followers';
+  const rows=db.prepare(`SELECT u.id,u.name FROM follows f
+    JOIN users u ON u.id=${followers?'f.follower':'f.followed'}
+    WHERE ${followers?'f.followed':'f.follower'}=? ORDER BY u.name,u.id`).all(res.locals.user.id);
+  res.json(rows);
+});
+const changeFollow=db.transaction((viewer:number,target:number,follow:boolean)=>{
+  if(viewer===target) throw new ApiError(400,'Нельзя подписаться на себя');
+  if(follow) db.prepare('INSERT OR IGNORE INTO follows(follower,followed) VALUES(?,?)').run(viewer,target);
+  else db.prepare('DELETE FROM follows WHERE follower=? AND followed=?').run(viewer,target);
+  return connections(target,viewer);
+});
+catalog.put('/people/:id/follow',(req,res)=>{
+  res.json(changeFollow.immediate(res.locals.user.id,person(req.params.id).id,true));
+});
+catalog.delete('/people/:id/follow',(req,res)=>{
+  res.json(changeFollow.immediate(res.locals.user.id,person(req.params.id).id,false));
+});
+
+catalog.get('/profile',(_req,res) => {
+  const user = res.locals.user;
+  const visits = db.prepare(`SELECT e.id AS eventId,e.title,e.date,e.time,e.location,c.checked_at AS checkedAt
+    FROM checkins c JOIN events e ON e.id=c.event_id WHERE c.user_id=? ORDER BY c.checked_at DESC`).all(user.id);
+  const achievements = db.prepare('SELECT id,title,evidence,status,created_at AS createdAt FROM achievements WHERE user_id=? ORDER BY id DESC').all(user.id);
+  const soundtrack=db.prepare('SELECT title,artist,url FROM soundtracks WHERE user_id=?').get(user.id) ?? null;
+  res.json({user,visits,achievements,soundtrack});
+});
+const trackText=z.string().trim().min(1).max(150);
+catalog.put('/profile/soundtrack',(req,res)=>{
+  const track=z.object({
+    title:trackText,artist:trackText,url:z.string().trim().max(2048).default('')
+  }).parse(req.body);
+  if(track.url){
+    const url=URL.canParse(track.url)?new URL(track.url):null;
+    if(!url || !['https:','http:'].includes(url.protocol) || url.username || url.password)
+      throw new ApiError(400,'Укажите ссылку с https:// или http:// без логина и пароля');
+  }
+  db.prepare(`INSERT INTO soundtracks(user_id,title,artist,url) VALUES(?,?,?,?)
+    ON CONFLICT(user_id) DO UPDATE SET title=excluded.title,artist=excluded.artist,url=excluded.url`)
+    .run(res.locals.user.id,track.title,track.artist,track.url);
+  res.json(track);
+});
+catalog.patch('/profile',(req,res) => {
+  const group = z.string().trim().min(1).max(64).parse(req.body?.group);
+  db.prepare('UPDATE users SET "group"=? WHERE id=?').run(group,res.locals.user.id);
+  res.json({...res.locals.user,group});
+});
+catalog.post('/profile/achievements',(req,res) => {
+  const data = z.object({title:z.string().trim().min(1).max(200),evidence:z.string().trim().min(1).max(2000)}).parse(req.body);
+  const result = db.prepare('INSERT INTO achievements(user_id,title,evidence) VALUES(?,?,?)').run(res.locals.user.id,data.title,data.evidence);
+  res.status(201).json({id:Number(result.lastInsertRowid),...data,status:'submitted'});
+});

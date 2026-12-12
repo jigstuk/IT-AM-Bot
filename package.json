@@ -1,0 +1,20 @@
+{
+  "name": "it-am-bot",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "demo": "node start-demo.cjs",
+    "dev": "npm run dev -w @itam/api",
+    "build": "npm run build --workspaces --if-present",
+    "dev:bot": "npm run dev -w @itam/bot",
+    "dev:web": "npm run dev -w @itam/web",
+    "start:bot": "npm start -w @itam/bot",
+    "start": "npm start -w @itam/api",
+    "test": "npm test --workspaces --if-present"
+  }
+}

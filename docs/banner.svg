@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title">
+<title id="title">IT AM.Bot — студенческое сообщество в Telegram</title>
+<defs>
+  <linearGradient id="bg" x2="1" y2=".35">
+    <stop stop-color="#080B12"/><stop offset=".62" stop-color="#101C30"/><stop offset="1" stop-color="#1D3557"/>
+  </linearGradient>
+  <linearGradient id="line" x2="1" y2=".6">
+    <stop stop-color="#70B8F5"/><stop offset=".55" stop-color="#B0E8FF"/><stop offset="1" stop-color="#498ADE"/>
+  </linearGradient>
+  <clipPath id="frame"><rect width="1200" height="300" rx="26"/></clipPath>
+</defs>
+<g clip-path="url(#frame)">
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <g fill="none" stroke="url(#line)" stroke-width="1.5" transform="translate(963 154) rotate(-23)">
+    <ellipse rx="241" ry="73" transform="rotate(0)" opacity="0.27"/>
+    <ellipse rx="238" ry="75" transform="rotate(2.7)" opacity="0.29"/>
+    <ellipse rx="235" ry="77" transform="rotate(5.4)" opacity="0.31"/>
+    <ellipse rx="232" ry="79" transform="rotate(8.100000000000001)" opacity="0.33"/>
+    <ellipse rx="229" ry="81" transform="rotate(10.8)" opacity="0.35"/>
+    <ellipse rx="226" ry="83" transform="rotate(13.5)" opacity="0.36"/>
+    <ellipse rx="223" ry="85" transform="rotate(16.200000000000003)" opacity="0.38"/>
+    <ellipse rx="220" ry="87" transform="rotate(18.900000000000002)" opacity="0.40"/>
+    <ellipse rx="217" ry="89" transform="rotate(21.6)" opacity="0.42"/>
+    <ellipse rx="214" ry="91" transform="rotate(24.3)" opacity="0.44"/>
+    <ellipse rx="211" ry="93" transform="rotate(27)" opacity="0.46"/>
+    <ellipse rx="208" ry="95" transform="rotate(29.700000000000003)" opacity="0.48"/>
+    <ellipse rx="205" ry="97" transform="rotate(32.400000000000006)" opacity="0.50"/>
+    <ellipse rx="202" ry="99" transform="rotate(35.1)" opacity="0.52"/>
+    <ellipse rx="199" ry="101" transform="rotate(37.800000000000004)" opacity="0.54"/>
+    <ellipse rx="196" ry="103" transform="rotate(40.5)" opacity="0.55"/>
+    <ellipse rx="193" ry="105" transform="rotate(43.2)" opacity="0.57"/>
+    <ellipse rx="190" ry="107" transform="rotate(45.900000000000006)" opacity="0.59"/>
+    <ellipse rx="187" ry="109" transform="rotate(48.6)" opacity="0.61"/>
+    <ellipse rx="184" ry="111" transform="rotate(51.300000000000004)" opacity="0.63"/>
+    <ellipse rx="181" ry="113" transform="rotate(54)" opacity="0.65"/>
+    <ellipse rx="178" ry="115" transform="rotate(56.7)" opacity="0.67"/>
+    <ellipse rx="175" ry="117" transform="rotate(59.400000000000006)" opacity="0.69"/>
+    <ellipse rx="172" ry="119" transform="rotate(62.1)" opacity="0.71"/>
+    <ellipse rx="169" ry="121" transform="rotate(64.80000000000001)" opacity="0.73"/>
+    <ellipse rx="166" ry="123" transform="rotate(67.5)" opacity="0.74"/>
+    <ellipse rx="163" ry="125" transform="rotate(70.2)" opacity="0.76"/>
+    <ellipse rx="160" ry="127" transform="rotate(72.9)" opacity="0.78"/>
+    <ellipse rx="157" ry="129" transform="rotate(75.60000000000001)" opacity="0.80"/>
+    <ellipse rx="154" ry="131" transform="rotate(78.30000000000001)" opacity="0.82"/>
+    <ellipse rx="151" ry="133" transform="rotate(81)" opacity="0.84"/>
+    <ellipse rx="148" ry="135" transform="rotate(83.7)" opacity="0.86"/>
+    <ellipse rx="145" ry="137" transform="rotate(86.4)" opacity="0.88"/>
+    <ellipse rx="142" ry="139" transform="rotate(89.10000000000001)" opacity="0.90"/>
+  </g>
+  <g font-family="Inter, Arial, sans-serif">
+    <rect x="61" y="52" width="12" height="12" fill="#70B8F5"/>
+    <text x="88" y="65" fill="#70B8F5" font-size="19" font-weight="700" letter-spacing="3">IT AT MISIS  /  TELEGRAM MINI APP</text>
+    <text x="54" y="181" fill="#F0F6FF" font-size="113" font-weight="700" letter-spacing="-6">IT AM<tspan fill="#70B8F5">.</tspan><tspan font-weight="400">Bot</tspan></text>
+    <text x="60" y="246" fill="#D6E6FA" font-size="29">События, дуэли и проекты студентов</text>
+  </g>
+</g>
+</svg>
