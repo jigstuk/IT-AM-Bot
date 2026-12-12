@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { db } from './db';
+import { db, jury } from './db';
 import { ApiError } from './http';
 
 const username = z.string().trim().max(39).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/i);
@@ -66,6 +66,7 @@ export function shelfProject(user:number) {
 }
 const cache = new Map<string,{data:Portfolio; expires:number}>();
 async function search(login:string) {
+  if(jury) throw new ApiError(403,'В демо для жюри доступен только пример портфолио');
   const key = login.toLowerCase();
   const entry = cache.get(key);
   if (entry && entry.expires>Date.now()) return entry.data;

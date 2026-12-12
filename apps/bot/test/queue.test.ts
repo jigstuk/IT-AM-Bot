@@ -38,6 +38,11 @@ test('API и бот согласуют отправку, повтор и под�
     await deliverNext(queue,async () => { throw new DeliveryError(null); });
     assert.equal(await queue.claim(),undefined);
     assert.equal(db.prepare('SELECT count(*) FROM notifications WHERE failed_at IS NOT NULL AND sent_at IS NULL').pluck().get(),1);
+    for(const kind of ['approved','rejected']){
+      db.prepare('INSERT INTO notifications(user_id,kind,due_at) VALUES(?,?,unixepoch())').run(user,kind);
+      await deliverNext(queue,send);
+      assert.match(messages.at(-1)!,kind==='approved'?/одобрена/:/отклонена/);
+    }
   } finally {
     await new Promise<void>((resolve,reject) => server.close(err=>err ? reject(err) : resolve()));
     db.close();

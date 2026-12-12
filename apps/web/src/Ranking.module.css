@@ -1,0 +1,25 @@
+.board {max-width:760px;margin:auto}
+.board h1 {font-size:clamp(32px,8vw,60px);margin-bottom:20px}
+.board > p {margin-top:24px}
+.board details {margin:16px 0;color:var(--muted);font-size:14px}
+.board summary {cursor:pointer;color:var(--accent)}
+.personal,.heading,.row {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
+.personal {padding:16px 18px;border-radius:20px;background:var(--gradient,linear-gradient(135deg,#101C30,#254F78));border:1px solid var(--border);margin-top:16px}
+.personal b {display:block;font-size:19px}
+.personal span:last-child {color:var(--accent);font-weight:600;text-align:right;font-size:14px}
+.podium {display:flex;align-items:end;justify-content:center;gap:6px;margin:26px 0 16px}
+.podium button {display:grid;justify-items:center;min-width:0;flex:1;max-width:220px;padding:0;gap:6px;text-align:center;--tone:#87b3dc}
+.podium span {display:grid;place-items:center;width:44px;height:44px;color:var(--tone);background:var(--surface);border:2px solid;border-radius:50%;font-weight:800;font-size:21px}
+.podium b {overflow-wrap:anywhere;line-height:1.15;font-size:14px;max-width:100%}
+.podium strong,.row strong {color:var(--accent);font-size:19px}
+.podium em {background:linear-gradient(180deg,var(--primary),var(--surface));width:100%;border-radius:16px 16px 4px 4px;border-top:2px solid;color:var(--tone);font-weight:800;font-size:20px;font-style:normal;height:46px;padding-top:6px}
+.podium [data-place="1"] {--tone:#ffda8b}
+.podium [data-place="1"] em {height:84px;background:linear-gradient(180deg,#254f78,#101c30)}
+.podium [data-place="2"] em {height:64px}
+.podium [data-place="3"] {--tone:#efae88}
+.heading {margin:26px 0 8px;padding:0 12px}
+.row {padding:12px;border-bottom:1px solid var(--border);border-radius:0}
+.row b {flex:1;overflow-wrap:anywhere}
+.row span {width:2em;text-align:center;color:var(--muted)}
+.row[aria-current=true],.row:hover {background:var(--surface);border-radius:14px}
+@media(max-width:390px){.podium b {font-size:12px}.personal {padding:12px}.personal b {font-size:16px}}

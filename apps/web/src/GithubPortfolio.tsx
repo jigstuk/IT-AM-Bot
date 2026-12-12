@@ -1,5 +1,5 @@
 ﻿import React,{useEffect,useState} from 'react';
-import {api,go} from './api';
+import {api,go,jury} from './api';
 
 type Repository = {
   name:string;
@@ -87,12 +87,12 @@ export function GithubPortfolio({token}:{token:string}) {
       setError(e instanceof Error?e.message:'Ошибка загрузки');
     } finally {setBusy(false)}
   }
-  useEffect(()=>{void request('load')},[token]);
+  useEffect(()=>{void request('load').then(()=>{if(jury)void request('demo')})},[token]);
   return <>
     <button className="link" onClick={()=>go('profile')}>← Профиль</button>
     <p className="eyebrow">GitHub</p>
     <h1>Портфолио<span>.</span></h1>
-    <form className="githubSearch" onSubmit={event=>{event.preventDefault();void request('search')}}>
+    {!jury&&<><form className="githubSearch" onSubmit={event=>{event.preventDefault();void request('search')}}>
       <label>Имя пользователя GitHub
         <input required placeholder="octocat" value={login} disabled={busy} autoCapitalize="none" spellCheck={false}
           onChange={event=>{setLogin(event.target.value);setPreview(null);setError('');setNotice('')}}/>
@@ -103,6 +103,7 @@ export function GithubPortfolio({token}:{token:string}) {
       {preview && <button className="link" disabled={busy} onClick={()=>{setPreview(null);setLogin(saved?.login||'');setError('')}}>Назад</button>}
       {preview?.id!==0 && <button className="link" disabled={busy} onClick={()=>request('demo')}>Показать демопример</button>}
     </div>
+    </>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status" className="success">{notice}</p>}
     <section className="shelfPanel">

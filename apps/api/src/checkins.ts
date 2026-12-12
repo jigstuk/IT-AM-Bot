@@ -31,9 +31,9 @@ checkins.post('/:id/checkin',(req,res) => {
   const eventId = id.parse(req.params.id);
   const user = res.locals.user.id;
   const data = input.parse(req.body);
-  db.transaction(() => {
+  const reward=db.transaction(() => {
     const event = eventFor(eventId,user);
-    if (event.checkedIn) return;
+    if (event.checkedIn) return 0;
     if (event.requiresRegistration && !event.registered) throw new ApiError(409,'Сначала запишитесь на мероприятие');
     const limit = failures.get(user);
     if (limit && limit.until>now() && limit.count>=8) throw new ApiError(429,'Попробуйте через минуту');
@@ -47,9 +47,11 @@ checkins.post('/:id/checkin',(req,res) => {
       failures.set(user,entry);
       throw new ApiError(422,'Код неверен или истёк');
     }
-    db.prepare('INSERT INTO checkins(user_id,event_id,qr_code) VALUES(?,?,?)').run(user,eventId,active.secret_hash);
+    const coins=res.locals.user.role==='student' && event.organizerId!==user ? 50 : 0;
+    db.prepare('INSERT INTO checkins(user_id,event_id,qr_code,reward) VALUES(?,?,?,?)').run(user,eventId,active.secret_hash,coins);
     enqueue(user,eventId,'checkin');
     failures.delete(user);
+    return coins;
   }).immediate();
-  res.json({checkedIn:true,message:'Вы отмечены'});
+  res.json({checkedIn:true,reward,message:'Вы отмечены'});
 });

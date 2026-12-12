@@ -194,6 +194,22 @@ export function Workspace({items,style,dirty}:RoomPreview) {
       box(96,110,88,2,strip);
       ctx.shadowBlur=0;
     }
+    const cup=visible.find(i=>i.id.startsWith('cup-'));
+    if(cup){
+      const gold='#ffcf54',shade='#c77b25';
+      glow(264,63,21,gold);
+      for(const x of [251,268]){
+        box(x,54,9,9,gold);box(x+2,56,5,5,ink);
+      }
+      box(262,62,4,10,shade);
+      for(let y=0;y<13;y++){
+        const w=9-Math.max(0,y-6);
+        box(264-w,53+y,w*2,1,gold);box(264+w-3,53+y,3,1,shade);
+      }
+      box(254,52,20,2,'#fff2bb');box(257,55,2,6,'#fff2bb');
+      box(262,56,4,4,[pink,blue,'#a980ff'][Number(cup.id.slice(4))%3]);
+      box(257,70,14,2,gold);box(255,72,18,4,ink);box(259,73,10,2,gold);
+    }
     if(dirty){
       box(0,0,320,180,'#77655466');
       for(let i=0;i<155;i++) box(i*73%319,i*41%177,1+i%3,1,'#ddd1ab99');
@@ -306,8 +322,8 @@ export function Room({token,name}:{token:string;name:string}) {
         {preview==='clean' && <button className="outline" onClick={()=>setPreview('dust')}>Показать ещё раз</button>}
       </div>:<div>
         <h2>Улучшения</h2>
-        <small>Победа в Code Battle приносит 100 коинов. Покупки общие, расстановка у каждого стиля своя.</small>
-        {Object.entries({decor:'Декор',lamp:'Свет',screen:'Монитор'}).map(([slot,title])=>
+        <small>Чекин приносит 50 коинов, победа в дуэли — 100, подтверждение курса — 150 и кубок, одобрение достижения — 75. Покупки общие, расстановка у каждого стиля своя.</small>
+        {Object.entries({trophy:'Кубки за курсы',decor:'Декор',lamp:'Свет',screen:'Монитор'}).filter(([slot])=>view.items.some(i=>i.slot===slot)).map(([slot,title])=>
           <div className="roomGroup" key={slot}><h3>{title}</h3>
             {view.items.filter(item=>item.slot===slot).map(item=><article className="shopItem" key={item.id}>
               <div><b>{item.name}</b>

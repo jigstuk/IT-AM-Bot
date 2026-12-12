@@ -7,7 +7,7 @@ export function Modal({title,close,children}:{title:string;close:()=>void;childr
 }
 export function SignUp({e,token,act}:{e:EventItem;token:string;act:Act}){
  const change=(method:string)=>act(async()=>{await api('/events/'+e.id+'/registration',token,method)});
- if(e.checkedIn)return <strong role="status" className="success">✓ Вы отмечены</strong>;
+ if(e.checkedIn)return <strong role="status" className="success">✓ Вы отмечены{e.reward>0?' · +'+e.reward+' коинов':''}</strong>;
  if(e.registered)return <div><strong>✓ Вы записаны</strong><br/><button className="link" onClick={()=>change('DELETE')}>Отменить запись</button></div>;
  if(!e.requiresRegistration)return <span className="tag">Свободный вход</span>;
  if(Date.parse(e.date+'T'+e.time+':00+03:00')<=Date.now())return <span className="tag">Запись закрыта</span>;

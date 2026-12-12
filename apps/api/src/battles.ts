@@ -42,9 +42,9 @@ function settle(battle:Battle, answers:Answer[], time:number) {
 }
 
 function opponentFor(user:number) {
-  const player=db.prepare("SELECT telegram_id FROM users WHERE id=? AND role='student' AND (telegram_id>0 OR telegram_id IN (-1,-3))").get(user) as {telegram_id:number}|undefined;
+  const player=db.prepare("SELECT telegram_id FROM users WHERE id=? AND role='student' AND (telegram_id>0 OR telegram_id IN (-1,-3,-99))").get(user) as {telegram_id:number}|undefined;
   if (!player) throw new ApiError(403,'Дуэль доступна студентам');
-  const practice=player.telegram_id>0;
+  const practice=player.telegram_id>0 || player.telegram_id===-99;
   if (practice) {
     db.prepare("INSERT OR IGNORE INTO users(telegram_id,name,role) VALUES(-4,'Демосоперник','student')").run();
   }
@@ -54,7 +54,7 @@ function opponentFor(user:number) {
   return {other,practice};
 }
 
-const play=db.transaction((user:number, command?:z.infer<typeof actionSchema>)=>{
+const play=()=>db.transaction((user:number, command?:z.infer<typeof actionSchema>)=>{
   const {other,practice}=opponentFor(user);
   const time=Date.now();
   let battle=db.prepare(`SELECT * FROM battles WHERE (challenger=? AND opponent=?)
@@ -97,11 +97,11 @@ battles.use((_req,res,next)=>{
   if (res.locals.user.role!=='student') throw new ApiError(403,'Дуэль доступна студентам');
   next();
 });
-export function settleDueBattles(user:number) {
+export function settleDueBattles(user?:number) {
   const time=Date.now();
   const due=db.prepare(`SELECT * FROM battles WHERE state='playing' AND deadline<=?
-    AND (challenger=? OR opponent=?)`).all(time,user,user) as Battle[];
+    AND (? IS NULL OR challenger=? OR opponent=?)`).all(time,user??null,user??null,user??null) as Battle[];
   for (const battle of due) settle(battle,answersFor(battle.id),time);
 }
-battles.get('/',(_req,res)=>{res.json(play.immediate(res.locals.user.id))});
-battles.post('/',(req,res)=>{res.json(play.immediate(res.locals.user.id,actionSchema.parse(req.body)))});
+battles.get('/',(_req,res)=>{res.json(play().immediate(res.locals.user.id))});
+battles.post('/',(req,res)=>{res.json(play().immediate(res.locals.user.id,actionSchema.parse(req.body)))});

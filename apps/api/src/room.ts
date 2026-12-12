@@ -19,6 +19,9 @@ const carePrice=25;
 export function coinBalance(user:number) {
   const row = db.prepare(`SELECT
     COALESCE((SELECT SUM(coins) FROM battle_rewards WHERE user_id=@user),0)
+    + COALESCE((SELECT SUM(reward) FROM checkins WHERE user_id=@user),0)
+    + COALESCE((SELECT SUM(reward) FROM achievements WHERE user_id=@user),0)
+    + COALESCE((SELECT SUM(reward) FROM enrollments WHERE user_id=@user),0)
     ${demo ? '+ COALESCE((SELECT coins FROM demo_credits WHERE user_id=@user),0)' : ''}
     - COALESCE((SELECT SUM(price) FROM room_items WHERE user_id=@user),0)
     - COALESCE((SELECT care_spent FROM rooms WHERE user_id=@user),0) AS balance`)
@@ -26,13 +29,18 @@ export function coinBalance(user:number) {
   return row.balance;
 }
 
+function trophies(user:number){
+  const rows=db.prepare(`SELECT c.id,c.title,e.displayed FROM enrollments e JOIN courses c ON c.id=e.course_id
+    WHERE e.user_id=? AND e.reward>0 ORDER BY c.id`).all(user) as {id:number;title:string;displayed:number}[];
+  return rows.map(r=>({id:'cup-'+r.id,slot:'trophy',name:'Кубок · '+r.title,owned:true,equipped:!!r.displayed,price:0}));
+}
 export function roomPreview(user:number) {
   const saved=db.prepare('SELECT style,cared_at FROM rooms WHERE user_id=?').get(user) as
     {style:string;cared_at:number}|undefined;
   const style=saved?.style??'casual';
   const slots=db.prepare('SELECT item FROM room_slots WHERE user_id=? AND style=?').pluck().all(user,style);
   return {style,dirty:!!saved && saved.cared_at+week<=now(),
-    items:catalog.filter(i=>slots.includes(i.id)).map(({id,name})=>({id,name,equipped:true}))};
+    items:[...catalog.filter(i=>slots.includes(i.id)).map(({id,name})=>({id,name,equipped:true})),...trophies(user).filter(t=>t.equipped)]};
 }
 
 function snapshot(user:number) {
@@ -47,11 +55,11 @@ function snapshot(user:number) {
     return {...item,owned:!!purchase,equipped:!!purchase?.slot};
   });
   const remaining=Math.max(0,cared_at+week-now());
-  return {style,balance:coinBalance(user),items,remaining,carePrice,project:shelfProject(user)};
+  return {style,balance:coinBalance(user),items:[...items,...trophies(user)],remaining,carePrice,project:shelfProject(user)};
 }
 
 type Action = {kind:'style';style:string}|{kind:'care'}|{kind:'item';id:string;equipped?:boolean};
-const update=db.transaction((user:number,action?:Action)=>{
+const update=()=>db.transaction((user:number,action?:Action)=>{
   const room=snapshot(user);
   if (!action) return room;
   if (action.kind==='style') {
@@ -63,6 +71,13 @@ const update=db.transaction((user:number,action?:Action)=>{
   } else {
     const item=room.items.find(entry=>entry.id===action.id);
     if (!item) throw new ApiError(404,'Предмет не найден');
+    if(item.slot==='trophy'){
+      if(action.equipped===undefined) throw new ApiError(409,'Кубок выдаёт ментор за курс');
+      if(action.equipped) db.prepare('UPDATE enrollments SET displayed=0 WHERE user_id=? AND displayed=1').run(user);
+      db.prepare('UPDATE enrollments SET displayed=? WHERE user_id=? AND course_id=? AND reward>0')
+        .run(Number(action.equipped),user,Number(item.id.slice(4)));
+      return snapshot(user);
+    }
     if (action.equipped===undefined) {
       if (item.owned) return room;
       if (room.balance<item.price) throw new ApiError(409,'Недостаточно коинов');
@@ -84,12 +99,12 @@ room.use((_req,res,next)=>{
   if (res.locals.user.role!=='student') throw new ApiError(403,'Комната доступна студентам');
   next();
 });
-room.get('/',(_req,res)=>{res.json(update.immediate(res.locals.user.id))});
+room.get('/',(_req,res)=>{res.json(update().immediate(res.locals.user.id))});
 room.put('/style',(req,res)=>{
-  res.json(update.immediate(res.locals.user.id,{kind:'style',style:styles.parse(req.body?.style)}));
+  res.json(update().immediate(res.locals.user.id,{kind:'style',style:styles.parse(req.body?.style)}));
 });
-room.post('/care',(_req,res)=>{res.json(update.immediate(res.locals.user.id,{kind:'care'}))});
-room.put('/:id',(req,res)=>{res.json(update.immediate(res.locals.user.id,{kind:'item',id:req.params.id}))});
+room.post('/care',(_req,res)=>{res.json(update().immediate(res.locals.user.id,{kind:'care'}))});
+room.put('/:id',(req,res)=>{res.json(update().immediate(res.locals.user.id,{kind:'item',id:req.params.id}))});
 room.patch('/:id',(req,res)=>{
-  res.json(update.immediate(res.locals.user.id,{kind:'item',id:req.params.id,equipped:z.boolean().parse(req.body?.equipped)}));
+  res.json(update().immediate(res.locals.user.id,{kind:'item',id:req.params.id,equipped:z.boolean().parse(req.body?.equipped)}));
 });

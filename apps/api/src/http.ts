@@ -7,7 +7,7 @@ export class ApiError extends Error {
 }
 export const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 export const id = z.coerce.number().int().positive().safe();
-export type User = { id: number; publicId:string; name: string; username: string | null; group: string; role: 'student' | 'organizer' | 'mentor' };
+export type User = { access:'owner'|'admin'|'organizer'|'none'; demoAccount:number; id: number; publicId:string; name: string; username: string | null; group: string; role: 'student' | 'organizer' | 'mentor' };
 declare global { namespace Express { interface Locals { user: User } } }
 export function errors(err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof z.ZodError) {

@@ -1,3 +1,27 @@
+:global(.accessBox) {display:grid;gap:12px;padding:20px;margin:16px 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow-wrap:anywhere}
+:global(.accessBox > *:not(dialog)) {min-width:0;margin:0}
+:global(.accessBox > button) {justify-self:start}
+:global(.adminPage h1) {font-size:clamp(23px,6.6vw,54px)}
+:global(.adminPage .facts) {grid-template-columns:repeat(2,minmax(0,1fr))}
+:global(.adminPage .facts strong) {font-size:26px;color:var(--accent)}
+:global(.adminPage label) {display:grid;gap:8px;margin-top:18px}
+:global(.metrics) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+:global(.metrics>div) {display:grid;align-content:space-between;padding:15px;background:var(--surface);border:1px solid var(--border);border-radius:18px}
+:global(.metrics strong) {font-size:28px;color:var(--accent)}
+:global(.barLine>div),:global(.accessBox .rank) {display:flex;justify-content:space-between;gap:12px;width:100%;padding:0}
+:global(.barLine i) {display:block;border-radius:4px;background:#5276a4;height:6px;margin-top:4px}
+:global(.barLine i:last-child) {background:var(--accent)}
+:global(.legend),:global(.rank b) {color:var(--accent)}
+:global(.management input[type=search]) {width:100%;min-width:0;background:var(--bg);border:1px solid var(--border);padding:12px}
+@media(max-width:600px){
+ :global(.metrics) {grid-template-columns:repeat(2,minmax(0,1fr))}
+ :global(.metrics>div) {padding:10px 12px}
+ :global(.management>div:first-child){max-height:300px;overflow:auto}
+}
+:global(.jury) {margin:0 0 24px;padding:14px 16px;border:1px solid var(--border);border-radius:18px;background:var(--surface);font-size:14px}
+:global(.jury summary) {cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+:global(.jury summary span) {display:inline-block;color:var(--accent);margin-left:6px;font-size:13px}
+:global(.jury button) {font-size:13px;padding:10px}
 :global(:root) {
   color-scheme: dark;
   --bg: #080B12;

@@ -1,11 +1,12 @@
 import React,{useEffect,useState} from 'react';
 import {Act,Course,User,api,dateLabel,go} from './api';
+import {AccessPanel} from './Access';
 import {ProfileStats} from './ProfileStats';
 import {Modal} from './ui';
 import {Workspace,RoomPreview} from './Room';
 import {Card,Portfolio,ShelfProject} from './GithubPortfolio';
 type Track={title:string;artist:string;url:string};
-export type ProfileData={user:User;soundtrack:Track|null;visits:{eventId:number;title:string;date:string;location:string}[];achievements:{id:number;title:string;status:string}[]};
+export type ProfileData={user:User;soundtrack:Track|null;visits:{eventId:number;reward:number;title:string;date:string;location:string}[];achievements:{id:number;title:string;status:'submitted'|'approved'|'rejected';comment:string;reward:number}[]};
 
 function Soundtrack({track,token,act,owner}:{owner:boolean;track:Track|null;token:string;act:Act}){
  const [editing,setEditing]=useState(false);
@@ -72,8 +73,8 @@ export function Community({courses,mentors,token,act,profile,peopleTab}:{peopleT
  {profile.user.role==='student' && <button className="battleCard" onClick={()=>go('battle')}>
    <span><small>Демо · 1 vs 1</small><b>Code Battle</b></span><span aria-hidden="true">↗</span>
  </button>}
- <div className="tabs">{['Витрина','Менторы','Люди'].map((v,i)=><button key={v} aria-pressed={i===tab} onClick={()=>{if(i===2 && !peopleTab)go('people');else T(i)}}>{v}</button>)}</div>
- {tab===0?<div className="courses">{courses.map(c=><article key={c.id}><small>{c.kind==='club'?'Клуб':'Курс'}</small><h2>{c.title}</h2><p>{c.description}</p><p className="meta">{c.mentor} · {c.schedule}</p>{profile.user.role!=='mentor' && <button className="outline" disabled={c.enrolled} onClick={()=>act(async()=>{await api('/courses/'+c.id+'/enrollment',token,'PUT')})}>{c.enrolled?'✓ Вы записаны':c.kind==='club'?'Вступить в клуб':'Записаться на курс'}</button>}</article>)}{!courses.length&&<p>Витрина пока пуста.</p>}</div>:tab===2?<People token={token} viewer={profile.user.id}/>:<div>
+ <div className="tabs">{['Витрина','Менторы','Люди','Рейтинг'].map((v,i)=><button key={v} aria-pressed={i===tab} onClick={()=>{if(i===3)go('ranking/overall');else if(i===2 && !peopleTab)go('people');else T(i)}}>{v}</button>)}</div>
+ {tab===0?<div className="courses">{courses.map(c=><article key={c.id}><small>{c.kind==='club'?'Клуб':'Курс'}</small><h2>{c.title}</h2><p>{c.description}</p><p className="meta">{c.mentor} · {c.schedule}</p>{profile.user.role!=='mentor' && <button className="outline" disabled={c.enrolled} onClick={()=>act(async()=>{await api('/courses/'+c.id+'/enrollment',token,'PUT')})}>{c.completedAt?'✓ Курс завершён':c.enrolled?'✓ Вы записаны':c.kind==='club'?'Вступить в клуб':'Записаться на курс'}</button>}{c.kind==='course'&&profile.user.role==='student'&&(c.reward?<p className="success">+{c.reward} коинов · <button className="link" onClick={()=>go('room')}>Кубок в комнате ↗</button></p>:!c.completedAt&&<p><small>За подтверждение ментора — 150 коинов и кубок</small></p>)}</article>)}{!courses.length&&<p>Витрина пока пуста.</p>}</div>:tab===2?<People token={token} viewer={profile.user.id}/>:<div>
    {mentors.map(p=><article className="person" key={p.name}><b className="avatar">{p.name[0]}</b>
      <div><h3>{p.name}</h3><small>{courses.filter(c=>c.mentor===p.name).map(c=>c.title).join(' · ')}</small></div>
    </article>)}
@@ -105,6 +106,7 @@ function PublicId({value}:{value:string}){
 
 type Connections={followers:number;following:number;subscribed:boolean};
 type PublicProfile={
+ approvedTitles:string[];
  user:User;soundtrack:Track|null;room:RoomPreview;connections:Connections;
  portfolio:Portfolio|null;project:ShelfProject|null;
 };
@@ -169,7 +171,7 @@ function SocialHeader({user,owner,token,initial,edit}:{user:User;owner:boolean;t
  </>;
 }
 
-export function Profile({profile,token,act,target}:{profile:ProfileData;token:string;act:Act;target:number}){
+export function Profile({profile,token,act,target,back}:{back?:string;profile:ProfileData;token:string;act:Act;target:number}){
  const [form,F]=useState<'achievement'|'group'|null>(null);
  const [data,setData]=useState<PublicProfile>();
  const [portfolioOpen,setPortfolioOpen]=useState(false);
@@ -188,10 +190,23 @@ export function Profile({profile,token,act,target}:{profile:ProfileData;token:st
  const student=user.role==='student';
  const room=<Workspace {...data.room}/>;
  return <>
- <p className="eyebrow"><i/> {owner?'Профиль':<button className="link" onClick={()=>go('people')}>← Люди</button>}</p>
+ <p className="eyebrow"><i/> {owner?'Профиль':<button className="link" onClick={()=>go(back||'people')}>{back?'← Рейтинг':'← Люди'}</button>}</p>
  <SocialHeader user={user} owner={owner} token={token} initial={data.connections} edit={()=>F('group')}/>
  <Soundtrack track={owner?profile.soundtrack:data.soundtrack} owner={owner} token={token} act={act}/>
- {owner && user.role!=='mentor' && profile.achievements.map(a=><p key={a.id}>{a.title} · На рассмотрении</p>)}
+ {owner&&profile.achievements.length>0&&<section aria-label="Мои достижения">
+   <div className="duelHead"><h2>Мои достижения</h2>
+     <button className="link" onClick={()=>act(async()=>{})}>Обновить статус</button>
+   </div>
+   {profile.achievements.map(a=><article className="accessBox" key={a.id}>
+     <b>{a.title}</b>
+     <strong className={a.status==='approved'?'success':''}>{a.status==='approved'?'✓ Подтверждено · +'+a.reward+' коинов':a.status==='rejected'?'Отклонено':'На рассмотрении'}</strong>
+     {a.comment&&<p>Комментарий администратора — {a.comment}</p>}
+     {a.status==='rejected'&&user.role!=='mentor'&&<button className="link" onClick={()=>F('achievement')}>Подать заново</button>}
+   </article>)}
+ </section>}
+ {!owner&&data.approvedTitles.length>0&&<section><h2>Достижения</h2>
+   {data.approvedTitles.map((title,i)=><div className="accessBox" key={i}><b>✓ {title}</b></div>)}
+ </section>}
  {owner && student?<button className="profileRoom" aria-label="Моя комната · Открыть редактор" onClick={()=>go('room')}>{room}</button>:
     <div className="profileRoom">{room}</div>}
  {(student||!owner) && <button className="battleCard roomEntry" onClick={()=>owner?go('github'):setPortfolioOpen(true)}>
@@ -202,7 +217,8 @@ export function Profile({profile,token,act,target}:{profile:ProfileData;token:st
    {data.project?.profileId===0 && <Card profile={{id:0,login:data.project.login,name:null,bio:null,repos:[data.project]}} shelf={data.project}/>}
    {!data.portfolio && !data.project && <p>Публичных проектов пока нет.</p>}
  </Modal>}
- {student && <ProfileStats user={user} token={token} visitor={!owner}/>}
+ {student && <ProfileStats key={owner?profile.achievements.map(a=>a.status).join():target} user={user} token={token} visitor={!owner}/>}
  {owner && user.role==='mentor' && <ProfileStats user={user} token={token}/>}
- {owner && user.role!=='mentor' && <> <section className="credit"><h2>Перезачёт предметов</h2><button className="light" onClick={()=>F('achievement')}>Подать достижение ↗</button></section><section><h2>Посещения мероприятий</h2>{profile.visits.length?profile.visits.map(v=><p key={v.eventId}><button className="titleLink" onClick={()=>go('event/'+v.eventId)}>{v.title} ↗</button><br/><small>{dateLabel(v.date)} · {v.location}</small></p>):<p>Здесь появятся события, на которых вы отметились.</p>}</section>{form&&<Modal title={form==='group'?'Учебная группа':'Подать достижение'} close={()=>F(null)}><form onSubmit={ev=>{ev.preventDefault();const body=Object.fromEntries(new FormData(ev.currentTarget));void act(async()=>{await api(form==='group'?'/profile':'/profile/achievements',token,form==='group'?'PATCH':'POST',body);F(null)})}}>{form==='group'?<label>Группа<input name="group" defaultValue={profile.user.group} required maxLength={64}/></label>:<><label>Название достижения<input required name="title" maxLength={200}/></label><label>Подтверждение или ссылка<textarea required name="evidence" maxLength={2000}/></label></>}<button className="solid">Сохранить</button></form></Modal>}</>}</>
+ {owner && <AccessPanel {...{user,token,act}}/>}
+ {owner && user.role!=='mentor' && <> <section className="credit"><h2>Перезачёт предметов</h2><button className="light" onClick={()=>F('achievement')}>Подать достижение ↗</button></section><section><h2>Посещения мероприятий</h2>{profile.visits.length?profile.visits.map(v=><p key={v.eventId}><button className="titleLink" onClick={()=>go('event/'+v.eventId)}>{v.title} ↗</button><br/><small>{dateLabel(v.date)} · {v.location}{v.reward>0?' · +'+v.reward+' коинов':''}</small></p>):<p>Здесь появятся события, на которых вы отметились.</p>}</section>{form&&<Modal title={form==='group'?'Учебная группа':'Подать достижение'} close={()=>F(null)}><form onSubmit={ev=>{ev.preventDefault();const body=Object.fromEntries(new FormData(ev.currentTarget));void act(async()=>{await api(form==='group'?'/profile':'/profile/achievements',token,form==='group'?'PATCH':'POST',body);F(null)})}}>{form==='group'?<label>Группа<input name="group" defaultValue={profile.user.group} required maxLength={64}/></label>:<><small>После одобрения название увидят гости профиля, а вы получите 75 коинов. Подтверждение доступно только вам и проверяющим.</small><label>Название достижения<input required name="title" maxLength={200}/></label><label>Подтверждение или ссылка<textarea required name="evidence" maxLength={2000}/></label></>}<button className="solid">Сохранить</button></form></Modal>}</>}</>
 }

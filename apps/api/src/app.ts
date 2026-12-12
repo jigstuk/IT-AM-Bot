@@ -1,8 +1,10 @@
 import express from 'express';
 import { resolve } from 'node:path';
 import cors from 'cors';
-import { db, demo } from './db';
+import { showcase } from './showcase';
+import { db, demo, jury } from './db';
 import { auth, authenticated } from './auth';
+import { ranking } from './ranking';
 import { events } from './events';
 import { checkins } from './checkins';
 import { catalog } from './catalog';
@@ -10,17 +12,19 @@ import { battles } from './battles';
 import { room } from './room';
 import { portfolio } from './portfolio';
 import { jobs } from './notifications';
+import { access } from './access';
 import { errors } from './http';
 
 export const app = express();
 app.disable('x-powered-by');
 const origins = (process.env.WEB_ORIGIN || 'http://localhost:5173').split(',').map(s=>s.trim());
-app.use(cors({ origin:origins }));
+if (!jury) app.use(cors({ origin:origins }));
 app.use(express.json({limit:'32kb'}));
+if (jury) app.use(showcase());
 app.use((_req,res,next)=>{ res.set('Cache-Control','no-store'); next(); });
 app.get('/api/health',(_req,res)=>{ db.prepare('SELECT 1').get(); res.json({status:'ok'}); });
 app.use('/api/auth',(req,res,next)=>{
-  if (demo && req.path === '/demo') {
+  if (!jury && demo && req.path === '/demo') {
     const hostname = req.hostname;
     const origin = req.get('origin');
     const sameOrigin = origin === req.protocol + '://' + req.get('host');
@@ -32,6 +36,8 @@ app.use('/api/auth',(req,res,next)=>{
 },auth);
 app.use('/api/internal/notifications',jobs);
 app.use('/api',authenticated);
+app.use('/api/ranking',ranking);
+app.use('/api/access',access);
 app.use('/api/portfolio',portfolio);
 app.use('/api/battle',battles);
 app.use('/api/room',room);

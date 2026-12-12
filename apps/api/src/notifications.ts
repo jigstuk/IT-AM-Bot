@@ -20,12 +20,12 @@ jobs.post('/claim', (req,res) => {
     const lease = randomUUID();
     // Отбираем только реальные Telegram ID. Просроченные напоминания не отправляем.
     db.prepare(`UPDATE notifications SET lease=?, lease_until=? WHERE id IN (
-      SELECT n.id FROM notifications n JOIN users u ON u.id=n.user_id JOIN events e ON e.id=n.event_id
+      SELECT n.id FROM notifications n JOIN users u ON u.id=n.user_id LEFT JOIN events e ON e.id=n.event_id
       WHERE u.telegram_id>0 AND n.sent_at IS NULL AND n.failed_at IS NULL AND n.due_at<=? AND COALESCE(n.lease_until,0)<=?
       AND (kind!='reminder' OR unixepoch(e.date||'T'||e.time||':00+03:00')>?)
       ORDER BY n.due_at,n.id LIMIT ?)`).run(lease,now()+60,now(),now(),now(),limit);
     return db.prepare(`SELECT n.id,n.lease,n.kind,u.telegram_id AS telegramId,e.title,e.date,e.time,e.location
-      FROM notifications n JOIN users u ON u.id=n.user_id JOIN events e ON e.id=n.event_id WHERE n.lease=?`).all(lease);
+      FROM notifications n JOIN users u ON u.id=n.user_id LEFT JOIN events e ON e.id=n.event_id WHERE n.lease=?`).all(lease);
   });
   res.json(claim.immediate());
 });

@@ -6,8 +6,10 @@ import { ApiError, hash, type User } from './http';
 
 export const auth = Router();
 export const effectiveRole = `CASE WHEN u.role='student' AND EXISTS
-  (SELECT 1 FROM course_mentors m WHERE m.user_id=u.id) THEN 'mentor' ELSE u.role END`;
-const publicFields = `u.id,u.public_id AS publicId,u.name,u.username,u."group",${effectiveRole} AS role`;
+  (SELECT 1 FROM course_mentors m WHERE m.user_id=u.id) THEN 'mentor' WHEN u.telegram_id>0 THEN 'student' ELSE u.role END`;
+export const accessLevel = `CASE WHEN u.telegram_id=-99 THEN '${demo?'owner':'none'}'
+  ELSE COALESCE((SELECT level FROM access_roles WHERE user_id=u.id),CASE WHEN u.role='organizer' THEN 'organizer' ELSE 'none' END) END`;
+const publicFields = `u.id,u.public_id AS publicId,u.name,u.username,u."group",${effectiveRole} AS role,${accessLevel} AS access,u.telegram_id<0 AS demoAccount`;
 function session(userId: number) {
   const token = randomBytes(32).toString('base64url');
   db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(now());
@@ -18,8 +20,8 @@ function session(userId: number) {
 }
 auth.post('/demo', (req, res) => {
   if (!demo) throw new ApiError(404, 'Маршрут недоступен');
-  const role = z.enum(['student','organizer','opponent','mentorPython','mentorUX']).parse(req.body?.role);
-  const demoIds = {student:-1,organizer:-2,opponent:-3,mentorPython:-5,mentorUX:-6};
+  const role = z.enum(['student','organizer','opponent','mentorPython','mentorUX','admin']).parse(req.body?.role);
+  const demoIds = {student:-1,organizer:-2,opponent:-3,mentorPython:-5,mentorUX:-6,admin:-99};
   const row = db.prepare('SELECT id FROM users WHERE telegram_id=?').get(demoIds[role]) as { id: number } | undefined;
   if (!row) throw new ApiError(409, 'Для демо используйте отдельную пустую базу');
   res.json(session(row.id));

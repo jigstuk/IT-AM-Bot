@@ -12,12 +12,13 @@ const fields = z.object({
 }).strict();
 type EventRow = {
   id: number; organizerId: number; date: string; time: string; title: string; description: string;
-  type: string; location: string; speakers: string; requiresRegistration: number; registered: number; checkedIn: number;
+  type: string; location: string; speakers: string; requiresRegistration: number; registered: number; checkedIn: number; reward:number;
 };
 const select = `SELECT e.id,e.organizer_id AS organizerId,e.title,e.description,e.date,e.time,e.location,
   e.type,e.speakers,e.requires_registration AS requiresRegistration,
   EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.user_id=@user) AS registered,
-  EXISTS(SELECT 1 FROM checkins c WHERE c.event_id=e.id AND c.user_id=@user) AS checkedIn FROM events e`;
+  EXISTS(SELECT 1 FROM checkins c WHERE c.event_id=e.id AND c.user_id=@user) AS checkedIn,
+  COALESCE((SELECT reward FROM checkins WHERE user_id=@user AND event_id=e.id),0) AS reward FROM events e`;
 function view(row: EventRow) {
   return { ...row, speakers: JSON.parse(row.speakers) as string[], requiresRegistration: !!row.requiresRegistration,
     registered: !!row.registered, checkedIn: !!row.checkedIn };
@@ -29,7 +30,9 @@ export function eventFor(eventId: number, user: number) {
 }
 export function owned(eventId: number, user: User) {
   const event = eventFor(eventId,user.id);
-  if (user.role !== 'organizer' || event.organizerId !== user.id) throw new ApiError(403,'Требуются права организатора этого мероприятия');
+  const admin = user.access==='admin'||user.access==='owner';
+  const sameSpace = db.prepare('SELECT (telegram_id<0)=? FROM users WHERE id=?').pluck().get(user.demoAccount,event.organizerId);
+  if (!sameSpace || user.access==='none' || (!admin && event.organizerId !== user.id)) throw new ApiError(403,'Требуются права организатора этого мероприятия');
   return event;
 }
 export const events = Router();
@@ -47,10 +50,39 @@ events.get('/', (req,res) => {
   const rows = db.prepare(select + where + ' ORDER BY e.date,e.time,e.id').all({user:res.locals.user.id}) as EventRow[];
   res.json(rows.filter(row => row.title.toLocaleLowerCase('ru').includes(q.trim().toLocaleLowerCase('ru'))).map(view));
 });
+events.get('/analytics',(req,res)=>{
+  const user=res.locals.user;
+  if(user.access==='none') throw new ApiError(403,'Требуются права организатора');
+  const period=z.enum(['7','30','all']).default('30').parse(req.query.period);
+  const scope={user:user.id,admin:Number(user.access!=='organizer'),demo:user.demoAccount,
+    days:period==='all'?null:'-'+(Number(period)-1)+' days',now:now()};
+  const base=`WITH scoped AS (
+    SELECT e.id,e.title,e.date,unixepoch(e.date||'T'||e.time||':00+03:00') AS start
+    FROM events e JOIN users o ON o.id=e.organizer_id
+    WHERE (@admin=1 OR e.organizer_id=@user) AND (o.telegram_id<0)=@demo
+    AND (@days IS NULL OR e.date>=date(@now,'unixepoch','+3 hours',@days))
+  ), past AS (SELECT * FROM scoped WHERE start<=@now) `;
+  const result=db.transaction(()=>{
+    const upcoming=db.prepare(base+'SELECT count(*) FROM scoped WHERE start>@now').pluck().get(scope);
+    const rows=db.prepare(base+`SELECT p.id,p.title,p.date,
+      (SELECT count(*) FROM registrations r WHERE r.event_id=p.id) AS registered,
+      (SELECT count(*) FROM checkins c WHERE c.event_id=p.id) AS visits,
+      (SELECT count(*) FROM registrations r JOIN checkins c USING(event_id,user_id) WHERE r.event_id=p.id) AS matched
+      FROM past p ORDER BY p.start,p.id`).all(scope);
+    const people=db.prepare(base+`, audience AS (
+      SELECT c.user_id,count(*) AS n FROM checkins c JOIN past p ON p.id=c.event_id GROUP BY c.user_id)
+      SELECT count(*) AS visitors,count(CASE WHEN n>1 THEN 1 END) AS "returning" FROM audience`).get(scope);
+    const groups=db.prepare(base+`SELECT u."group" AS name,count(*) AS visits
+      FROM checkins c JOIN past p ON p.id=c.event_id JOIN users u ON u.id=c.user_id
+      GROUP BY u."group" ORDER BY visits DESC,name`).all(scope);
+    return {upcoming,rows,people,groups};
+  });
+  res.json(result());
+});
 events.get('/:id',(req,res) => { res.json(eventFor(id.parse(req.params.id),res.locals.user.id)); });
 events.post('/',(req,res) => {
   const user = res.locals.user;
-  if (user.role !== 'organizer') throw new ApiError(403,'Требуются права организатора');
+  if (user.access==='none') throw new ApiError(403,'Требуются права организатора');
   const data = fields.parse(req.body);
   const result = db.prepare(`INSERT INTO events(organizer_id,title,description,date,time,location,type,requires_registration,speakers)
     VALUES(@organizerId,@title,@description,@date,@time,@location,@type,@requiresRegistration,@speakers)`)

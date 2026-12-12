@@ -9,6 +9,8 @@
   },
   "scripts": {
     "demo": "node start-demo.cjs",
+    "jury": "node start-jury.cjs",
+    "test:jury": "node --test jury.test.cjs",
     "dev": "npm run dev -w @itam/api",
     "build": "npm run build --workspaces --if-present",
     "dev:bot": "npm run dev -w @itam/bot",

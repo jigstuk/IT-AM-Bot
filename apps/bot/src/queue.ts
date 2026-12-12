@@ -2,13 +2,15 @@ import { z } from 'zod';
 
 const jobSchema = z.object({
   id: z.number().int().positive(), lease: z.string().uuid(), telegramId: z.number().int().positive(),
-  kind: z.enum(['registration','reminder','checkin']), title: z.string(), date: z.string(),
-  time: z.string(), location: z.string()
+  kind: z.enum(['registration','reminder','checkin','approved','rejected']), title: z.string().nullable(), date: z.string().nullable(),
+  time: z.string().nullable(), location: z.string().nullable()
 });
 export type Job = z.infer<typeof jobSchema>;
 
 export function message(job: Job) {
-  const when = job.date.split('-').reverse().join('.') + ', ' + job.time + ' МСК';
+  if(job.kind==='approved') return 'Заявка одобрена! Откройте IT AM.Bot → «Управление», чтобы создать мероприятие.';
+  if(job.kind==='rejected') return 'Заявка организатора отклонена. Подать её повторно можно в профиле IT AM.Bot.';
+  const when = (job.date??'').split('-').reverse().join('.') + ', ' + job.time + ' МСК';
   switch (job.kind) {
     case 'registration': return 'Вы записаны на «' + job.title + '».\n' + when + ' · ' + job.location;
     case 'reminder': return 'Напоминание о мероприятии «' + job.title + '».\nНачало ' + when + ' · ' + job.location;
